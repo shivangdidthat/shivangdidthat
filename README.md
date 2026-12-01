@@ -15,7 +15,21 @@
 
 <h3><code>shivang@github ~ $ ./contributions.sh</code></h3>
 
-<img src="./contrib-heatmap.svg" width="860" alt="Shivang's GitHub contribution graph — auto-refreshed daily" />
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset="https://raw.githubusercontent.com/shivangdidthat/shivangdidthat/output/github-contribution-grid-snake-dark.svg"
+  />
+  <source
+    media="(prefers-color-scheme: light)"
+    srcset="https://raw.githubusercontent.com/shivangdidthat/shivangdidthat/output/github-contribution-grid-snake.svg"
+  />
+  <img
+    alt="Shivang's GitHub contribution snake animation"
+    width="860"
+    src="https://raw.githubusercontent.com/shivangdidthat/shivangdidthat/output/github-contribution-grid-snake.svg"
+  />
+</picture>
 
 <br>
 <br>
