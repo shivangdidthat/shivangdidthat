@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="490" height="250" viewBox="0 0 490 250">
+<svg xmlns="http://www.w3.org/2000/svg" width="490" height="220" viewBox="0 0 490 220">
 <rect width="100%" height="100%" rx="14" fill="#0d1117" stroke="#30363d"/>
-<text x="24" y="35" fill="#58a6ff" font-family="monospace" font-size="16" font-weight="bold">shivang@github ~</text>
-<text x="24" y="75" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Now       </tspan><tspan fill="#c9d1d9"> Building my GitHub profile</tspan><animate attributeName="opacity" from="0" to="1" begin="0.0s" dur="0.4s" fill="freeze"/></text>
-<text x="24" y="115" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Prev      </tspan><tspan fill="#c9d1d9"> Learning & creating</tspan><animate attributeName="opacity" from="0" to="1" begin="0.25s" dur="0.4s" fill="freeze"/></text>
-<text x="24" y="155" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Stack     </tspan><tspan fill="#c9d1d9"> Python • Git • GitHub</tspan><animate attributeName="opacity" from="0" to="1" begin="0.5s" dur="0.4s" fill="freeze"/></text>
-<text x="24" y="195" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Focus     </tspan><tspan fill="#c9d1d9"> Data • Analytics • Tech</tspan><animate attributeName="opacity" from="0" to="1" begin="0.75s" dur="0.4s" fill="freeze"/></text>
+<text x="24" y="36" fill="#58a6ff" font-family="monospace" font-size="16" font-weight="bold">shivang@github ~</text>
+<text x="24" y="74" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Role      </tspan><tspan fill="#c9d1d9"> Business Analytics · Data Strategist</tspan><animate attributeName="opacity" from="0" to="1" begin="0.0s" dur="0.4s" fill="freeze"/></text>
+<text x="24" y="110" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Mode      </tspan><tspan fill="#c9d1d9"> Vibe Coding &amp; Building with AI</tspan><animate attributeName="opacity" from="0" to="1" begin="0.25s" dur="0.4s" fill="freeze"/></text>
+<text x="24" y="146" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Stack     </tspan><tspan fill="#c9d1d9"> Python • SQL • Git • Analytics</tspan><animate attributeName="opacity" from="0" to="1" begin="0.5s" dur="0.4s" fill="freeze"/></text>
+<text x="24" y="182" fill="#8b949e" font-family="monospace" font-size="14" opacity="0"><tspan fill="#79c0ff">Focus     </tspan><tspan fill="#c9d1d9"> Data • Automation • Shipping Fast</tspan><animate attributeName="opacity" from="0" to="1" begin="0.75s" dur="0.4s" fill="freeze"/></text>
 </svg>
