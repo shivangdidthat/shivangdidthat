@@ -58,8 +58,6 @@ def save_json(days: list[dict], username: str) -> None:
 
 def _shade_palette(level: int, count: int) -> tuple[str, str, str]:
     """Return (top, side_a, side_b) colors for a 3D prism."""
-    if count == 0 or level == 0:
-        return ("#161b22", "#10151c", "#0b0f14")
     if level == 1:
         return ("#1f6feb", "#164e9e", "#0e356d")
     if level == 2:
@@ -73,7 +71,7 @@ def _proj(wx: float, wz: float, cos_t: float, sin_t: float, cx: float, cy: float
     rx = wx * cos_t - wz * sin_t
     rz = wx * sin_t + wz * cos_t
     sx = cx + rx * scale
-    sy = cy + rz * scale * 0.46
+    sy = cy + rz * scale * 0.45
     return sx, sy, rz
 
 
@@ -96,53 +94,62 @@ def render_orbit_svg(days: list[dict]) -> str:
     sun_offset = (first_dt.weekday() + 1) % 7
     grid_start = first_dt - timedelta(days=sun_offset)
 
-    cells = []
+    active_cells = []
+    max_week = 0
     for d in filtered:
         dt = datetime.strptime(d["date"], "%Y-%m-%d").date()
         delta_days = (dt - grid_start).days
         week = delta_days // 7
         dow = (dt.weekday() + 1) % 7
-        cells.append((week, dow, d["count"], d["level"]))
+        max_week = max(max_week, week)
+        if d["count"] > 0:
+            active_cells.append((week, dow, d["count"], d["level"]))
 
-    num_weeks = max(c[0] for c in cells) + 1
+    num_weeks = max_week + 1
     mid_w = (num_weeks - 1) / 2.0
     mid_d = 3.0
 
     cx = 430.0
     cy = 248.0
-    scale = 11.8
-    half = 0.40
+    scale = 11.6
+    half = 0.42
 
-    n_frames = 36
-    dur = 9.0
+    # Baseplate bounds in world space
+    bw = num_weeks / 2.0 + 0.4
+    bd = 3.5 + 0.4
+
+    # 120 frames over 6.0s = 20 fps (3 degrees per step)
+    n_frames = 120
+    dur = 6.0
     frames_svg = []
 
     for f_idx in range(n_frames):
-        # Start at isometric angle (~35 deg) and orbit full 360 deg
         theta = math.radians(35.0 + f_idx * (360.0 / n_frames))
         cos_t = math.cos(theta)
         sin_t = math.sin(theta)
 
-        # Sort cells back-to-front by projected depth rz
+        # Single sleek 3D baseplate polygon
+        b0 = _proj(-bw, -bd, cos_t, sin_t, cx, cy, scale)
+        b1 = _proj(bw, -bd, cos_t, sin_t, cx, cy, scale)
+        b2 = _proj(bw, bd, cos_t, sin_t, cx, cy, scale)
+        b3 = _proj(-bw, bd, cos_t, sin_t, cx, cy, scale)
+        base_pts = f"{b0[0]:.1f},{b0[1]:.1f} {b1[0]:.1f},{b1[1]:.1f} {b2[0]:.1f},{b2[1]:.1f} {b3[0]:.1f},{b3[1]:.1f}"
+        elems = [f'<polygon points="{base_pts}" fill="#111827" stroke="#30363d" stroke-width="1"/>']
+
+        # Sort active bars back-to-front by depth rz
         projected = []
-        for week, dow, count, level in cells:
+        for week, dow, count, level in active_cells:
             wx = week - mid_w
             wz = dow - mid_d
             _, _, rz = _proj(wx, wz, cos_t, sin_t, cx, cy, scale)
             projected.append((rz, wx, wz, count, level))
         projected.sort(key=lambda item: item[0])
 
-        elems = []
         for _, wx, wz, count, level in projected:
             c0 = _proj(wx - half, wz - half, cos_t, sin_t, cx, cy, scale)
             c1 = _proj(wx + half, wz - half, cos_t, sin_t, cx, cy, scale)
             c2 = _proj(wx + half, wz + half, cos_t, sin_t, cx, cy, scale)
             c3 = _proj(wx - half, wz + half, cos_t, sin_t, cx, cy, scale)
-
-            if count == 0:
-                pts = f"{c0[0]:.1f},{c0[1]:.1f} {c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {c3[0]:.1f},{c3[1]:.1f}"
-                elems.append(f'<polygon points="{pts}" fill="#161b22" stroke="#21262d" stroke-width="0.4"/>')
-                continue
 
             ratio = (count / max_count) ** 0.65
             h = 12.0 + ratio * 84.0
@@ -153,7 +160,6 @@ def render_orbit_svg(days: list[dict]) -> str:
                 f"{c2[0]:.1f},{c2[1] - h:.1f} {c3[0]:.1f},{c3[1] - h:.1f}"
             )
 
-            # Determine the 2 front-facing vertical faces (edges with largest average depth rz)
             corners = [c0, c1, c2, c3]
             edges = []
             for e_i in range(4):
