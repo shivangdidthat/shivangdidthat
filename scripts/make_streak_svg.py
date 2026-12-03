@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import os
 import re
 import urllib.request
@@ -11,30 +10,9 @@ OUTPUT = "streak-stats.svg"
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
-def _headers():
-    headers = {"User-Agent": "Mozilla/5.0"}
-    token = os.getenv("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    return headers
-
-
-def fetch_created_date(username: str) -> date:
-    url = f"https://api.github.com/users/{username}"
-    req = urllib.request.Request(url, headers=_headers())
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            created_at = data.get("created_at")
-            if created_at:
-                return datetime.strptime(created_at[:10], "%Y-%m-%d").date()
-    except Exception:
-        pass
-    return date(2024, 1, 1)
-
-
-def fetch_year_contributions(username: str, year: int) -> dict[date, int]:
-    url = f"https://github.com/users/{username}/contributions?from={year}-01-01&to={year}-12-31"
+def fetch_contributions(username: str) -> dict[date, int]:
+    """Fetch GitHub's rolling 1-year contribution calendar."""
+    url = f"https://github.com/users/{username}/contributions"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         html = resp.read().decode("utf-8")
@@ -62,12 +40,12 @@ def fetch_year_contributions(username: str, year: int) -> dict[date, int]:
 
 
 def compute_stats(days: dict[date, int], today: date) -> dict:
-    # Include up to today (or any later date if GitHub already recorded a contribution in a ahead timezone)
     nonzero_dates = [d for d, c in days.items() if c > 0]
     cutoff = max([today] + nonzero_dates) if nonzero_dates else today
 
     valid_days = sorted((d, c) for d, c in days.items() if d <= cutoff)
     total = sum(c for _, c in valid_days)
+    start_date = valid_days[0][0] if valid_days else cutoff
 
     # Longest streak
     longest_len = 0
@@ -114,13 +92,13 @@ def compute_stats(days: dict[date, int], today: date) -> dict:
 
     return {
         "total": total,
+        "start_date": start_date,
         "current": curr_len,
         "current_start": curr_start,
         "current_end": curr_end,
         "longest": longest_len,
         "longest_start": longest_start,
         "longest_end": longest_end,
-        "cutoff": cutoff,
     }
 
 
@@ -142,18 +120,17 @@ def fmt_range(start: date | None, end: date | None) -> str:
     return f"{fmt_date(start, include_year=True)} - {fmt_date(end, include_year=True)}"
 
 
-def render_svg(stats: dict, created_date: date) -> str:
+def render_svg(stats: dict) -> str:
     width = 490
     height = 250
 
     total_str = f"{stats['total']:,}"
-    total_range = f"{fmt_date(created_date, include_year=True)} - Present"
+    total_range = f"{fmt_date(stats['start_date'], include_year=True)} - Present"
     curr_str = str(stats["current"])
     curr_range = fmt_range(stats["current_start"], stats["current_end"])
     long_str = str(stats["longest"])
     long_range = fmt_range(stats["longest_start"], stats["longest_end"])
 
-    # Column centers: 3 equal columns across 490px
     c1 = 82
     c2 = 245
     c3 = 408
@@ -198,14 +175,9 @@ def render_svg(stats: dict, created_date: date) -> str:
 
 def main():
     today = datetime.now(IST).date()
-    created_date = fetch_created_date(USERNAME)
-
-    all_days: dict[date, int] = {}
-    for year in range(created_date.year, today.year + 1):
-        all_days.update(fetch_year_contributions(USERNAME, year))
-
-    stats = compute_stats(all_days, today)
-    svg = render_svg(stats, created_date)
+    days = fetch_contributions(USERNAME)
+    stats = compute_stats(days, today)
+    svg = render_svg(stats)
 
     with open(OUTPUT, "w", encoding="utf-8") as f:
         f.write(svg)
