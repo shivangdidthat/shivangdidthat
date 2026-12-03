@@ -55,17 +55,6 @@
 
 <br>
 
-<h3><code>shivang@github ~ $ ./recent_activity.sh</code></h3>
-
-<div align="left">
-
-<!--START_SECTION:activity-->
-<!--END_SECTION:activity-->
-
-</div>
-
-<br>
-
 <h3><code>shivang@github ~ $ ./links.sh</code></h3>
 
 <p><b>Business Analytics · Data Strategist · Vibe Coder</b></p>
