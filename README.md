@@ -44,21 +44,14 @@
 
 <h3><code>shivang@github ~ $ ./contributions_3d.sh</code></h3>
 
-<picture>
-  <source
-    media="(prefers-color-scheme: dark)"
-    srcset="./profile-3d-contrib/profile-night-rainbow.svg"
-  />
-  <source
-    media="(prefers-color-scheme: light)"
-    srcset="./profile-3d-contrib/profile-green-animate.svg"
-  />
+<a href="https://shivangdidthat.github.io/shivangdidthat/">
   <img
-    alt="Shivang's 3D contribution graph"
+    alt="Shivang's Interactive 3D Contribution Skyline"
     width="860"
-    src="./profile-3d-contrib/profile-green-animate.svg"
+    src="./contrib-3d.svg"
   />
-</picture>
+</a>
+<p><sub><a href="https://shivangdidthat.github.io/shivangdidthat/">Click the 3D skyline to rotate 360°, zoom, replay time-lapse &amp; inspect every day in WebGL ↗</a></sub></p>
 
 <br>
 
