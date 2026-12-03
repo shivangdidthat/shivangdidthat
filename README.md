@@ -25,9 +25,9 @@
 <h3><code>shivang@github ~ $ ./contributions.sh</code></h3>
 
 <img
-  alt="Shivang's Cyber Radar Contribution Matrix & Velocity Pulse"
+  alt="Shivang's GitHub Invaders Neon Arcade Contribution Graph"
   width="860"
-  src="./contrib-pulse.svg"
+  src="./contrib-arcade.svg"
 />
 
 <br>
