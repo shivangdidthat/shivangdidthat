@@ -64,9 +64,9 @@ def render_arcade_svg(days: list[dict]) -> str:
             f'</circle>'
         )
 
-    # Active targets per week for laser hits
-    week_targets: dict[int, tuple[float, float, int]] = {}
-    blocks_svg = []
+    # Collect inactive background cells and active target blocks
+    inactive_svg = []
+    active_blocks = []  # (week, dow, x, y, count, level)
 
     for d in filtered:
         dt = datetime.strptime(d["date"], "%Y-%m-%d").date()
@@ -77,81 +77,103 @@ def render_arcade_svg(days: list[dict]) -> str:
         y = grid_y + dow * step
         count = d["count"]
         level = min(4, max(0, d["level"]))
-        fill, stroke = ARCADE_COLORS[level if count > 0 else 0]
 
         if count > 0:
-            # Keep lowest (closest to ship) active block in each week as laser target
-            if week not in week_targets or y > week_targets[week][1]:
-                week_targets[week] = (x + cell / 2, y + cell / 2, count)
-
-            glow = ' filter="url(#neon)"' if count >= 5 else ""
-            # Invader-style notched pixel block + inner core
-            blocks_svg.append(
-                f'<g{glow}>'
-                f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" rx="2" '
-                f'fill="{fill}" stroke="{stroke}" stroke-width="0.9"/>'
-                f'<rect x="{x + 3.5:.1f}" y="{y + 3.5:.1f}" width="4.5" height="4.5" rx="1" fill="#ffffff" opacity="0.55"/>'
-                f'</g>'
-            )
+            active_blocks.append((week, dow, x, y, count, level))
         else:
-            blocks_svg.append(
+            fill, stroke = ARCADE_COLORS[0]
+            inactive_svg.append(
                 f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" rx="2" '
                 f'fill="{fill}" stroke="{stroke}" stroke-width="0.45" opacity="0.45"/>'
             )
 
-    # Pick up to 8 evenly spaced active targets for the starfighter's attack patrol
-    sorted_weeks = sorted(week_targets.keys())
-    if sorted_weeks:
-        stride = max(1, len(sorted_weeks) // 8)
-        patrol_weeks = sorted_weeks[::stride][:8]
-    else:
-        patrol_weeks = [26]
+    # Order targets left-to-right, bottom-to-top (closest to starfighter first)
+    active_blocks.sort(key=lambda b: (b[0], -b[1]))
+
+    n_targets = max(1, len(active_blocks))
+    cycle_dur = max(10.0, n_targets * 0.36)
+    attack_window = 0.92  # First 92% destroys all blocks; last 8% respawns wave
+    slot = attack_window / n_targets
 
     ship_y = 262.0
-    cycle_dur = 8.0
-    patrol_x = [week_targets[w][0] if w in week_targets else 430.0 for w in patrol_weeks]
-    # Close the loop smoothly
-    ship_values = ";".join(f"{px:.1f}" for px in (patrol_x + [patrol_x[0]]))
-
-    # Build laser bolts & impact bursts synced to patrol stops
+    blocks_svg = []
     lasers_svg = []
     bursts_svg = []
-    n_stops = len(patrol_weeks)
-    for i, wk in enumerate(patrol_weeks):
-        tx, ty, cnt = week_targets.get(wk, (430.0, 120.0, 1))
-        t_start = (i / n_stops) * cycle_dur
-        laser_dur = cycle_dur / n_stops
 
-        # KeyTimes for a crisp shot right when the ship arrives at (tx)
+    ship_positions = []
+    ship_keytimes = []
+
+    for i, (week, dow, x, y, count, level) in enumerate(active_blocks):
+        cx = x + cell / 2
+        cy = y + cell / 2
+        fill, stroke = ARCADE_COLORS[level]
+        glow = ' filter="url(#neon)"' if count >= 5 else ""
+
+        t_start = i * slot
+        t_arrive = t_start + 0.25 * slot
+        t_hit = t_start + 0.60 * slot
+        t_vanish = min(0.935, t_hit + 0.004)
+        t_end = t_start + 0.96 * slot
+
+        ship_positions.append(f"{cx:.1f},{ship_y:.1f}")
+        ship_keytimes.append(f"{t_arrive:.4f}")
+
+        # Block stays visible until t_hit, vanishes until 0.94, respawns at 0.98..1
+        blocks_svg.append(
+            f'<g{glow}>'
+            f'<animate attributeName="opacity" values="1;1;0;0;1;1" '
+            f'keyTimes="0;{t_hit:.4f};{t_vanish:.4f};0.9450;0.9850;1" '
+            f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" rx="2" '
+            f'fill="{fill}" stroke="{stroke}" stroke-width="0.9"/>'
+            f'<rect x="{x + 3.5:.1f}" y="{y + 3.5:.1f}" width="4.5" height="4.5" rx="1" fill="#ffffff" opacity="0.55"/>'
+            f'</g>'
+        )
+
+        # Laser bolt travels from ship to (cx, cy) between t_arrive and t_hit
         lasers_svg.append(
-            f'<rect x="{tx - 1.8:.1f}" y="{ship_y - 16:.1f}" width="3.6" height="16" rx="1.8" '
+            f'<rect x="{cx - 1.8:.1f}" y="{ship_y - 16:.1f}" width="3.6" height="15" rx="1.8" '
             f'fill="#22d3ee" filter="url(#neon)" opacity="0">'
-            f'<animate attributeName="y" values="{ship_y - 16:.1f};{ty:.1f};{ty:.1f}" '
-            f'keyTimes="0;0.45;1" dur="{laser_dur:.2f}s" begin="{t_start:.2f}s" repeatCount="indefinite"/>'
-            f'<animate attributeName="opacity" values="0;1;1;0;0" '
-            f'keyTimes="0;0.08;0.45;0.55;1" dur="{laser_dur:.2f}s" begin="{t_start:.2f}s" repeatCount="indefinite"/>'
+            f'<animate attributeName="y" values="{ship_y - 16:.1f};{ship_y - 16:.1f};{cy:.1f};{cy:.1f}" '
+            f'keyTimes="0;{t_arrive:.4f};{t_hit:.4f};1" dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
+            f'<animate attributeName="opacity" values="0;0;1;1;0;0" '
+            f'keyTimes="0;{t_arrive:.4f};{min(t_hit - 0.001, t_arrive + 0.003):.4f};{t_hit:.4f};{t_vanish:.4f};1" '
+            f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
             f'</rect>'
         )
 
-        # Impact flash + 4 shattering sparks at (tx, ty)
+        # Impact flash + 4 shattering sparks at (cx, cy)
         bursts_svg.append(
-            f'<circle cx="{tx:.1f}" cy="{ty:.1f}" r="3" fill="#ffffff" filter="url(#neon)" opacity="0">'
-            f'<animate attributeName="r" values="2;13;2" keyTimes="0;0.5;1" '
-            f'dur="{laser_dur:.2f}s" begin="{t_start + laser_dur * 0.4:.2f}s" repeatCount="indefinite"/>'
-            f'<animate attributeName="opacity" values="0;0.95;0" keyTimes="0;0.25;1" '
-            f'dur="{laser_dur:.2f}s" begin="{t_start + laser_dur * 0.4:.2f}s" repeatCount="indefinite"/>'
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3" fill="#ffffff" filter="url(#neon)" opacity="0">'
+            f'<animate attributeName="r" values="2;2;13;2;2" '
+            f'keyTimes="0;{t_hit:.4f};{min(0.94, t_hit + 0.25 * slot):.4f};{min(0.945, t_end):.4f};1" '
+            f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
+            f'<animate attributeName="opacity" values="0;0;0.95;0;0" '
+            f'keyTimes="0;{t_hit:.4f};{min(0.94, t_hit + 0.12 * slot):.4f};{min(0.945, t_end):.4f};1" '
+            f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
             f'</circle>'
         )
-        for dx_s, dy_s, col_s in [(-12, -12, "#22d3ee"), (12, -12, "#c084fc"), (-14, 10, "#79c0ff"), (14, 10, "#f472b6")]:
+        for dx_s, dy_s, col_s in [(-11, -11, "#22d3ee"), (11, -11, "#c084fc"), (-13, 9, "#79c0ff"), (13, 9, "#f472b6")]:
             bursts_svg.append(
-                f'<rect x="{tx - 2:.1f}" y="{ty - 2:.1f}" width="4" height="4" rx="1" fill="{col_s}" opacity="0">'
+                f'<rect x="{cx - 2:.1f}" y="{cy - 2:.1f}" width="4" height="4" rx="1" fill="{col_s}" opacity="0">'
                 f'<animateTransform attributeName="transform" type="translate" '
-                f'values="0,0; {dx_s},{dy_s}; {dx_s},{dy_s}" keyTimes="0;0.6;1" '
-                f'dur="{laser_dur:.2f}s" begin="{t_start + laser_dur * 0.42:.2f}s" repeatCount="indefinite"/>'
-                f'<animate attributeName="opacity" values="0;1;0" keyTimes="0;0.2;0.75" '
-                f'dur="{laser_dur:.2f}s" begin="{t_start + laser_dur * 0.42:.2f}s" repeatCount="indefinite"/>'
+                f'values="0,0;0,0;{dx_s},{dy_s};{dx_s},{dy_s}" '
+                f'keyTimes="0;{t_hit:.4f};{min(0.945, t_end):.4f};1" '
+                f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
+                f'<animate attributeName="opacity" values="0;0;1;0;0" '
+                f'keyTimes="0;{t_hit:.4f};{min(0.94, t_hit + 0.1 * slot):.4f};{min(0.945, t_end):.4f};1" '
+                f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
                 f'</rect>'
             )
+
+    if active_blocks:
+        first_pos = ship_positions[0]
+        ship_values = f"{first_pos};" + ";".join(ship_positions) + f";{first_pos}"
+        ship_times = "0;" + ";".join(ship_keytimes) + ";1"
+    else:
+        ship_values = f"430.0,{ship_y:.1f};430.0,{ship_y:.1f}"
+        ship_times = "0;1"
+        first_pos = f"430.0,{ship_y:.1f}"
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
   <defs>
@@ -192,8 +214,9 @@ def render_arcade_svg(days: list[dict]) -> str:
   <text x="836" y="30" text-anchor="end" class="hud-score">PEAK <tspan fill="#22d3ee">{peak['count']:03d}</tspan>   WAVES <tspan class="hud-accent">{active_days}</tspan></text>
   <line x1="20" y1="42" x2="840" y2="42" stroke="#1e293b" stroke-width="1"/>
 
-  <!-- Contribution Invader Blocks -->
+  <!-- Contribution Grid -->
   <g>
+    {"".join(inactive_svg)}
     {"".join(blocks_svg)}
   </g>
 
@@ -204,10 +227,10 @@ def render_arcade_svg(days: list[dict]) -> str:
   </g>
 
   <!-- Neon Starfighter -->
-  <g transform="translate({patrol_x[0]:.1f}, {ship_y:.1f})">
+  <g transform="translate({first_pos})">
     <animateTransform attributeName="transform" type="translate"
-      values="{';'.join(f'{px:.1f},{ship_y:.1f}' for px in (patrol_x + [patrol_x[0]]))}"
-      dur="{cycle_dur:.1f}s" repeatCount="indefinite"/>
+      values="{ship_values}" keyTimes="{ship_times}"
+      dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>
     <!-- Thruster glow -->
     <polygon points="-5,14 0,24 5,14" fill="#c084fc" filter="url(#neon)">
       <animate attributeName="opacity" values="0.6;1;0.6" dur="0.25s" repeatCount="indefinite"/>
