@@ -16,7 +16,7 @@
 <table>
 <tr>
 <td valign="top"><img src="./info-card.svg" width="430" alt="Shivang — Terminal Info Card" /></td>
-<td valign="top"><img src="https://github-readme-streak-stats.herokuapp.com/?user=shivangdidthat&theme=github-dark-blue&hide_border=true&background=0D1117&ring=58A6FF&fire=58A6FF&currStreakLabel=79C0FF&border_radius=14" width="430" alt="GitHub Streak" /></td>
+<td valign="top"><img src="./streak-stats.svg" width="430" alt="GitHub Streak" /></td>
 </tr>
 </table>
 

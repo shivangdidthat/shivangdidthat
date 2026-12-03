@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="490" height="250" viewBox="0 0 490 250">
+  <defs>
+    <style>
+      .stat-num { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-weight: 700; font-size: 30px; fill: #ffffff; }
+      .curr-num { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-weight: 700; font-size: 30px; fill: #ffffff; }
+      .stat-label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-weight: 600; font-size: 13px; fill: #c9d1d9; }
+      .curr-label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-weight: 700; font-size: 13px; fill: #79c0ff; }
+      .stat-date { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-weight: 400; font-size: 11px; fill: #8b949e; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="489" height="249" rx="14" fill="#0d1117" stroke="#30363d"/>
+
+  <!-- Column dividers -->
+  <line x1="163" y1="36" x2="163" y2="214" stroke="#21262d" stroke-width="1.5"/>
+  <line x1="327" y1="36" x2="327" y2="214" stroke="#21262d" stroke-width="1.5"/>
+
+  <!-- Total Contributions -->
+  <text x="82" y="112" text-anchor="middle" class="stat-num">86</text>
+  <text x="82" y="148" text-anchor="middle" class="stat-label">Total Contributions</text>
+  <text x="82" y="172" text-anchor="middle" class="stat-date">May 7, 2024 - Present</text>
+
+  <!-- Current Streak Ring & Flame -->
+  <circle cx="245" cy="100" r="42" fill="none" stroke="#58a6ff" stroke-width="4.5"/>
+  <rect x="233" y="48" width="24" height="22" fill="#0d1117"/>
+  <path d="M 245 45 C 240 52 237 56 237 60 A 8 8 0 0 0 253 60 C 253 55 249 51 246 45 Z M 245 55 C 247.5 57.5 248.5 59.5 248.5 61.5 A 3.5 3.5 0 0 1 241.5 61.5 C 241.5 59.5 243 57.5 245 55 Z" fill="#58a6ff"/>
+  <text x="245" y="110" text-anchor="middle" class="curr-num">4</text>
+  <text x="245" y="168" text-anchor="middle" class="curr-label">Current Streak</text>
+  <text x="245" y="190" text-anchor="middle" class="stat-date">Nov 30 - Dec 3</text>
+
+  <!-- Longest Streak -->
+  <text x="408" y="112" text-anchor="middle" class="stat-num">5</text>
+  <text x="408" y="148" text-anchor="middle" class="stat-label">Longest Streak</text>
+  <text x="408" y="172" text-anchor="middle" class="stat-date">Jun 10 - Jun 14</text>
+</svg>
