@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import urllib.request
@@ -55,19 +56,15 @@ def save_json(days: list[dict], username: str) -> None:
         json.dump(payload, f, indent=2)
 
 
-def _shade_palette(level: int, count: int) -> tuple[str, str, str]:
-    if count == 0 or level == 0:
-        return ("#161b22", "#10151c", "#0b0f14")
-    if level == 1:
-        return ("#1f6feb", "#164e9e", "#0e356d")
-    if level == 2:
-        return ("#388bfd", "#2563eb", "#1d4ed8")
-    if level == 3:
-        return ("#58a6ff", "#3b82f6", "#2563eb")
-    return ("#79c0ff", "#58a6ff", "#1f6feb")
+def _proj(wx: float, wz: float, cos_t: float, sin_t: float, cx: float, cy: float, scale: float) -> tuple[float, float, float]:
+    rx = wx * cos_t - wz * sin_t
+    rz = wx * sin_t + wz * cos_t
+    sx = cx + rx * scale
+    sy = cy + rz * scale * 0.45
+    return sx, sy, rz
 
 
-def render_smooth_3d_svg(days: list[dict]) -> str:
+def render_orbit_svg(days: list[dict]) -> str:
     width = 860
     height = 420
 
@@ -86,67 +83,96 @@ def render_smooth_3d_svg(days: list[dict]) -> str:
     sun_offset = (first_dt.weekday() + 1) % 7
     grid_start = first_dt - timedelta(days=sun_offset)
 
-    cells = []
+    active_cells = []
+    max_week = 0
     for d in filtered:
         dt = datetime.strptime(d["date"], "%Y-%m-%d").date()
         delta_days = (dt - grid_start).days
         week = delta_days // 7
         dow = (dt.weekday() + 1) % 7
-        cells.append((week, dow, d["count"], d["level"]))
+        max_week = max(max_week, week)
+        if d["count"] > 0:
+            active_cells.append((week, dow, d["count"], min(4, max(1, d["level"]))))
 
-    dx = 7.4
-    dy = 3.8
-    tile_r = 6.3
-    origin_x = 112.0
-    origin_y = 206.0
+    num_weeks = max_week + 1
+    mid_w = (num_weeks - 1) / 2.0
+    mid_d = 3.0
 
-    # Painter's algorithm back-to-front
-    cells.sort(key=lambda c: (c[0] + c[1], c[0]))
+    cx = 430.0
+    cy = 250.0
+    scale = 11.6
+    half = 0.42
+    bw = num_weeks / 2.0 + 0.4
+    bd = 3.5 + 0.4
 
-    bars_svg = []
-    for week, dow, count, level in cells:
-        cx = origin_x + (week - dow) * dx + (dow * 1.1)
-        cy = origin_y + (week + dow) * dy - (week * 0.45)
+    # 240 frames over 6.0s = 40 fps (1.5 degrees per step)
+    n_frames = 240
+    dur = 6.0
+    frames_svg = []
 
-        if count == 0:
-            h = 3.0
-        else:
-            ratio = (count / max_count) ** 0.65
-            h = 12.0 + ratio * 80.0
+    for f_idx in range(n_frames):
+        theta = math.radians(35.0 + f_idx * (360.0 / n_frames))
+        cos_t = math.cos(theta)
+        sin_t = math.sin(theta)
 
-        top_c, left_c, right_c = _shade_palette(level, count)
-        tw = tile_r
-        th = tile_r * 0.52
-        y_top = cy - h
+        b0 = _proj(-bw, -bd, cos_t, sin_t, cx, cy, scale)
+        b1 = _proj(bw, -bd, cos_t, sin_t, cx, cy, scale)
+        b2 = _proj(bw, bd, cos_t, sin_t, cx, cy, scale)
+        b3 = _proj(-bw, bd, cos_t, sin_t, cx, cy, scale)
+        base_pts = f"{round(b0[0])},{round(b0[1])} {round(b1[0])},{round(b1[1])} {round(b2[0])},{round(b2[1])} {round(b3[0])},{round(b3[1])}"
+        elems = [f'<polygon points="{base_pts}" class="bp"/>']
 
-        top_pts = f"{cx:.1f},{y_top - th:.1f} {cx + tw:.1f},{y_top:.1f} {cx:.1f},{y_top + th:.1f} {cx - tw:.1f},{y_top:.1f}"
-        left_pts = f"{cx - tw:.1f},{y_top:.1f} {cx:.1f},{y_top + th:.1f} {cx:.1f},{cy + th:.1f} {cx - tw:.1f},{cy:.1f}"
-        right_pts = f"{cx:.1f},{y_top + th:.1f} {cx + tw:.1f},{y_top:.1f} {cx + tw:.1f},{cy:.1f} {cx:.1f},{cy + th:.1f}"
+        projected = []
+        for week, dow, count, level in active_cells:
+            wx = week - mid_w
+            wz = dow - mid_d
+            _, _, rz = _proj(wx, wz, cos_t, sin_t, cx, cy, scale)
+            projected.append((rz, wx, wz, count, level))
+        projected.sort(key=lambda item: item[0])
 
-        if count > 0:
-            delay = (week * 0.055) % 3.2
-            glow = ' filter="url(#neon-glow)"' if count >= 5 else ""
-            stroke_top = "#a5f3fc" if count >= 5 else "none"
-            stroke_w = "0.6" if count >= 5 else "0"
-            bars_svg.append(
-                f'<g{glow}>'
-                f'<animateTransform attributeName="transform" type="translate" '
-                f'values="0,0; 0,-6; 0,0" keyTimes="0;0.5;1" calcMode="spline" '
-                f'keySplines="0.45 0 0.55 1; 0.45 0 0.55 1" '
-                f'dur="3.2s" begin="{delay:.2f}s" repeatCount="indefinite"/>'
-                f'<polygon points="{left_pts}" fill="{left_c}"/>'
-                f'<polygon points="{right_pts}" fill="{right_c}"/>'
-                f'<polygon points="{top_pts}" fill="{top_c}" stroke="{stroke_top}" stroke-width="{stroke_w}"/>'
-                f'</g>'
+        for _, wx, wz, count, level in projected:
+            c0 = _proj(wx - half, wz - half, cos_t, sin_t, cx, cy, scale)
+            c1 = _proj(wx + half, wz - half, cos_t, sin_t, cx, cy, scale)
+            c2 = _proj(wx + half, wz + half, cos_t, sin_t, cx, cy, scale)
+            c3 = _proj(wx - half, wz + half, cos_t, sin_t, cx, cy, scale)
+
+            h = 12.0 + ((count / max_count) ** 0.65) * 84.0
+            top_pts = (
+                f"{round(c0[0])},{round(c0[1] - h)} {round(c1[0])},{round(c1[1] - h)} "
+                f"{round(c2[0])},{round(c2[1] - h)} {round(c3[0])},{round(c3[1] - h)}"
             )
+
+            corners = [c0, c1, c2, c3]
+            edges = []
+            for e_i in range(4):
+                pa = corners[e_i]
+                pb = corners[(e_i + 1) % 4]
+                edges.append(((pa[2] + pb[2]) * 0.5, pa, pb))
+            edges.sort(key=lambda e: e[0], reverse=True)
+
+            for s_idx, (_, pa, pb) in enumerate(edges[:2]):
+                s_cls = f"a{level}" if s_idx == 0 else f"b{level}"
+                s_pts = f"{round(pa[0])},{round(pa[1] - h)} {round(pb[0])},{round(pb[1] - h)} {round(pb[0])},{round(pb[1])} {round(pa[0])},{round(pa[1])}"
+                elems.append(f'<polygon points="{s_pts}" class="{s_cls}"/>')
+
+            t_cls = f"t{level} pk" if count >= 5 else f"t{level}"
+            elems.append(f'<polygon points="{top_pts}" class="{t_cls}"/>')
+
+        t0 = f_idx / n_frames
+        t1 = (f_idx + 1) / n_frames
+        if f_idx == 0:
+            vals, kts, init_op = "1;0;0", f"0;{t1:.4f};1", "1"
+        elif f_idx == n_frames - 1:
+            vals, kts, init_op = "0;1;0", f"0;{t0:.4f};1", "0"
         else:
-            bars_svg.append(
-                f'<g opacity="0.82">'
-                f'<polygon points="{left_pts}" fill="{left_c}"/>'
-                f'<polygon points="{right_pts}" fill="{right_c}"/>'
-                f'<polygon points="{top_pts}" fill="{top_c}" stroke="#21262d" stroke-width="0.35"/>'
-                f'</g>'
-            )
+            vals, kts, init_op = "0;1;0;0", f"0;{t0:.4f};{t1:.4f};1", "0"
+
+        frames_svg.append(
+            f'<g opacity="{init_op}">'
+            f'<animate attributeName="opacity" values="{vals}" keyTimes="{kts}" calcMode="discrete" dur="{dur:.1f}s" repeatCount="indefinite"/>'
+            + "".join(elems)
+            + "</g>"
+        )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
   <defs>
@@ -155,34 +181,30 @@ def render_smooth_3d_svg(days: list[dict]) -> str:
       <stop offset="55%" stop-color="#0f172a"/>
       <stop offset="100%" stop-color="#0d1117"/>
     </linearGradient>
-    <radialGradient id="ambient-glow" cx="50%" cy="55%" r="50%">
+    <radialGradient id="ambient-glow" cx="50%" cy="56%" r="48%">
       <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
     </radialGradient>
-    <filter id="neon-glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.4" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
     <style>
       .hud-title {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: #58a6ff; }}
       .hud-sub {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: #8b949e; }}
       .pill-text {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11.5px; font-weight: 600; fill: #79c0ff; }}
       .stat-badge {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; fill: #c9d1d9; }}
+      .bp {{ fill: #111827; stroke: #30363d; stroke-width: 1; }}
+      .t1 {{ fill: #1f6feb; }} .a1 {{ fill: #164e9e; }} .b1 {{ fill: #0e356d; }}
+      .t2 {{ fill: #388bfd; }} .a2 {{ fill: #2563eb; }} .b2 {{ fill: #1d4ed8; }}
+      .t3 {{ fill: #58a6ff; }} .a3 {{ fill: #3b82f6; }} .b3 {{ fill: #2563eb; }}
+      .t4 {{ fill: #79c0ff; }} .a4 {{ fill: #58a6ff; }} .b4 {{ fill: #1f6feb; }}
+      .pk {{ stroke: #a5f3fc; stroke-width: 0.6; }}
     </style>
   </defs>
 
-  <!-- Card frame -->
   <rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="14" fill="url(#bg-grad)" stroke="#30363d"/>
   <rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="14" fill="url(#ambient-glow)"/>
 
-  <!-- Header HUD -->
-  <text x="24" y="34" class="hud-title">shivang@github ~ $ ./contributions_3d.sh</text>
-  <text x="24" y="53" class="hud-sub">{total} contributions in the last year · Smooth 3D Isometric Skyline</text>
+  <text x="24" y="34" class="hud-title">shivang@github ~ $ ./contributions_3d.sh --auto-orbit</text>
+  <text x="24" y="53" class="hud-sub">{total} contributions in the last year · 360° Live 3D Orbit</text>
 
-  <!-- Interactive CTA Pill -->
   <g>
     <rect x="614" y="18" width="224" height="28" rx="14" fill="#161b22" stroke="#58a6ff" stroke-opacity="0.6"/>
     <circle cx="630" cy="32" r="4" fill="#58a6ff">
@@ -191,34 +213,8 @@ def render_smooth_3d_svg(days: list[dict]) -> str:
     <text x="642" y="36" class="pill-text">Explore Interactive 3D ↗</text>
   </g>
 
-  <!-- Holographic Orbiting Ring Base -->
-  <g transform="translate(430, 256) scale(1, 0.42)">
-    <circle r="215" fill="none" stroke="#58a6ff" stroke-width="1.2" stroke-dasharray="14 10" opacity="0.28">
-      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="18s" repeatCount="indefinite"/>
-    </circle>
-    <circle r="175" fill="none" stroke="#79c0ff" stroke-width="0.9" stroke-dasharray="6 14" opacity="0.22">
-      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="14s" repeatCount="indefinite"/>
-    </circle>
-  </g>
+  {"".join(frames_svg)}
 
-  <!-- Continuous 120fps Floating & Tilting 3D Isometric Skyline -->
-  <g>
-    <animateTransform attributeName="transform" type="translate"
-      values="0,0; 0,-7; 0,0; 0,5; 0,0"
-      keyTimes="0;0.25;0.5;0.75;1" calcMode="spline"
-      keySplines="0.45 0 0.55 1; 0.45 0 0.55 1; 0.45 0 0.55 1; 0.45 0 0.55 1"
-      dur="7s" repeatCount="indefinite"/>
-    <g>
-      <animateTransform attributeName="transform" type="rotate"
-        values="-1.6 430 240; 1.6 430 240; -1.6 430 240"
-        keyTimes="0;0.5;1" calcMode="spline"
-        keySplines="0.45 0 0.55 1; 0.45 0 0.55 1"
-        dur="9s" repeatCount="indefinite"/>
-      {"".join(bars_svg)}
-    </g>
-  </g>
-
-  <!-- Legend -->
   <g transform="translate(24, 388)">
     <text x="0" y="10" class="stat-badge">Less</text>
     <rect x="34" y="1" width="10" height="10" rx="2" fill="#161b22" stroke="#30363d"/>
@@ -236,7 +232,7 @@ def render_smooth_3d_svg(days: list[dict]) -> str:
 def main():
     days = fetch_contributions(USERNAME)
     save_json(days, USERNAME)
-    svg = render_smooth_3d_svg(days)
+    svg = render_orbit_svg(days)
     with open(SVG_OUTPUT, "w", encoding="utf-8") as f:
         f.write(svg)
     print(f"Generated {SVG_OUTPUT} ({len(svg) // 1024} KB) and {DATA_OUTPUT}")
