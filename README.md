@@ -74,9 +74,6 @@
   <a href="https://github.com/shivangdidthat?tab=repositories">
     <img src="https://img.shields.io/badge/Repositories-0d1117?style=for-the-badge&logo=github&logoColor=58a6ff" alt="Repositories" />
   </a>
-  <a href="https://github.com/shivangdidthat?tab=followers">
-    <img src="https://img.shields.io/github/followers/shivangdidthat?label=Followers&style=for-the-badge&color=0d1117&labelColor=0d1117&logo=github&logoColor=58a6ff" alt="Followers" />
-  </a>
   <img src="https://komarev.com/ghpvc/?username=shivangdidthat&style=for-the-badge&color=0d1117&label=PROFILE+VIEWS" alt="Profile Views" />
 </p>
 
