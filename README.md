@@ -38,7 +38,7 @@
   <img
     alt="Shivang's Interactive 3D Contribution Skyline"
     width="860"
-    src="./contrib-3d.svg"
+    src="./contrib-3d.svg?v=2"
   />
 </a>
 <p><sub><a href="https://shivangdidthat.github.io/shivangdidthat/">Click the 3D skyline to rotate 360°, zoom, replay time-lapse &amp; inspect every day in WebGL ↗</a></sub></p>

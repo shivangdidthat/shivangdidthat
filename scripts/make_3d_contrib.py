@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import urllib.request
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 USERNAME = os.getenv("GITHUB_USERNAME", "shivangdidthat")
 SVG_OUTPUT = "contrib-3d.svg"
@@ -56,7 +57,7 @@ def save_json(days: list[dict], username: str) -> None:
 
 
 def _shade_palette(level: int, count: int) -> tuple[str, str, str]:
-    """Return (top, left, right) colors for an isometric prism."""
+    """Return (top, side_a, side_b) colors for a 3D prism."""
     if count == 0 or level == 0:
         return ("#161b22", "#10151c", "#0b0f14")
     if level == 1:
@@ -68,7 +69,15 @@ def _shade_palette(level: int, count: int) -> tuple[str, str, str]:
     return ("#79c0ff", "#58a6ff", "#1f6feb")
 
 
-def render_isometric_svg(days: list[dict]) -> str:
+def _proj(wx: float, wz: float, cos_t: float, sin_t: float, cx: float, cy: float, scale: float) -> tuple[float, float, float]:
+    rx = wx * cos_t - wz * sin_t
+    rz = wx * sin_t + wz * cos_t
+    sx = cx + rx * scale
+    sy = cy + rz * scale * 0.46
+    return sx, sy, rz
+
+
+def render_orbit_svg(days: list[dict]) -> str:
     width = 860
     height = 420
 
@@ -76,100 +85,113 @@ def render_isometric_svg(days: list[dict]) -> str:
     nonzero = [datetime.strptime(d["date"], "%Y-%m-%d").date() for d in days if d["count"] > 0]
     cutoff = max([today] + nonzero) if nonzero else today
 
-    filtered = [
-        d for d in days if datetime.strptime(d["date"], "%Y-%m-%d").date() <= cutoff
-    ]
+    filtered = [d for d in days if datetime.strptime(d["date"], "%Y-%m-%d").date() <= cutoff]
     total = sum(d["count"] for d in filtered)
     max_count = max((d["count"] for d in filtered), default=1) or 1
 
-    # Organize into week columns (Sun=0 .. Sat=6)
     if not filtered:
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"></svg>'
 
     first_dt = datetime.strptime(filtered[0]["date"], "%Y-%m-%d").date()
-    # Align Sunday-based week index
-    sunday_offset = (first_dt.weekday() + 1) % 7
-    grid_start = first_dt - timedelta(days=sunday_offset)
+    sun_offset = (first_dt.weekday() + 1) % 7
+    grid_start = first_dt - timedelta(days=sun_offset)
 
     cells = []
-    month_positions: dict[str, int] = {}
     for d in filtered:
         dt = datetime.strptime(d["date"], "%Y-%m-%d").date()
         delta_days = (dt - grid_start).days
         week = delta_days // 7
-        dow = (dt.weekday() + 1) % 7  # 0=Sun .. 6=Sat
-        cells.append((week, dow, dt, d["count"], d["level"]))
-        if dt.day <= 7 and dow == 0:
-            month_positions[dt.strftime("%b")] = week
+        dow = (dt.weekday() + 1) % 7
+        cells.append((week, dow, d["count"], d["level"]))
 
     num_weeks = max(c[0] for c in cells) + 1
+    mid_w = (num_weeks - 1) / 2.0
+    mid_d = 3.0
 
-    # Isometric projection parameters
-    # x_screen = origin_x + (week - dow) * dx
-    # y_screen = origin_y + (week + dow) * dy
-    dx = 7.2
-    dy = 3.7
-    tile_r = 6.2
-    origin_x = 120.0
-    origin_y = 205.0
+    cx = 430.0
+    cy = 248.0
+    scale = 11.8
+    half = 0.40
 
-    # Painter's algorithm: back-to-front by (week + dow)
-    cells.sort(key=lambda c: (c[0] + c[1], c[0]))
+    n_frames = 36
+    dur = 9.0
+    frames_svg = []
 
-    bars_svg = []
-    for week, dow, dt, count, level in cells:
-        cx = origin_x + (week - dow) * dx + (dow * 1.1)
-        cy = origin_y + (week + dow) * dy - (week * 0.45)
+    for f_idx in range(n_frames):
+        # Start at isometric angle (~35 deg) and orbit full 360 deg
+        theta = math.radians(35.0 + f_idx * (360.0 / n_frames))
+        cos_t = math.cos(theta)
+        sin_t = math.sin(theta)
 
-        if count == 0:
-            h = 3.0
-        else:
-            # Smooth non-linear height so 1-3 contribs are visible and 20 contribs towers nicely
+        # Sort cells back-to-front by projected depth rz
+        projected = []
+        for week, dow, count, level in cells:
+            wx = week - mid_w
+            wz = dow - mid_d
+            _, _, rz = _proj(wx, wz, cos_t, sin_t, cx, cy, scale)
+            projected.append((rz, wx, wz, count, level))
+        projected.sort(key=lambda item: item[0])
+
+        elems = []
+        for _, wx, wz, count, level in projected:
+            c0 = _proj(wx - half, wz - half, cos_t, sin_t, cx, cy, scale)
+            c1 = _proj(wx + half, wz - half, cos_t, sin_t, cx, cy, scale)
+            c2 = _proj(wx + half, wz + half, cos_t, sin_t, cx, cy, scale)
+            c3 = _proj(wx - half, wz + half, cos_t, sin_t, cx, cy, scale)
+
+            if count == 0:
+                pts = f"{c0[0]:.1f},{c0[1]:.1f} {c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {c3[0]:.1f},{c3[1]:.1f}"
+                elems.append(f'<polygon points="{pts}" fill="#161b22" stroke="#21262d" stroke-width="0.4"/>')
+                continue
+
             ratio = (count / max_count) ** 0.65
-            h = 10.0 + ratio * 76.0
+            h = 12.0 + ratio * 84.0
+            top_c, side_a, side_b = _shade_palette(level, count)
 
-        top_c, left_c, right_c = _shade_palette(level, count)
-
-        # Isometric diamond corners at base (cy) and top (cy - h)
-        # Top diamond: N(cx, y-dy), E(cx+dx, y), S(cx, y+dy), W(cx-dx, y)
-        tw = tile_r
-        th = tile_r * 0.52
-
-        y_top = cy - h
-        top_pts = f"{cx:.1f},{y_top - th:.1f} {cx + tw:.1f},{y_top:.1f} {cx:.1f},{y_top + th:.1f} {cx - tw:.1f},{y_top:.1f}"
-        left_pts = f"{cx - tw:.1f},{y_top:.1f} {cx:.1f},{y_top + th:.1f} {cx:.1f},{cy + th:.1f} {cx - tw:.1f},{cy:.1f}"
-        right_pts = f"{cx:.1f},{y_top + th:.1f} {cx + tw:.1f},{y_top:.1f} {cx + tw:.1f},{cy:.1f} {cx:.1f},{cy + th:.1f}"
-
-        glow_attr = ' filter="url(#neon-glow)"' if count >= 5 else ""
-        stroke_top = "#a5f3fc" if count >= 5 else ("#30363d" if count == 0 else "none")
-        stroke_w = "0.6" if count >= 5 else ("0.4" if count == 0 else "0")
-
-        # Subtle wave animation on active bars
-        if count > 0:
-            delay = (week * 0.04) % 2.4
-            dur = 2.8 if count >= 5 else 3.6
-            anim = (
-                f'<animateTransform attributeName="transform" type="translate" '
-                f'values="0,0; 0,-3.5; 0,0" dur="{dur:.1f}s" begin="{delay:.2f}s" '
-                f'repeatCount="indefinite"/>'
+            top_pts = (
+                f"{c0[0]:.1f},{c0[1] - h:.1f} {c1[0]:.1f},{c1[1] - h:.1f} "
+                f"{c2[0]:.1f},{c2[1] - h:.1f} {c3[0]:.1f},{c3[1] - h:.1f}"
             )
-            bars_svg.append(
-                f'<g{glow_attr}>{anim}'
-                f'<polygon points="{left_pts}" fill="{left_c}"/>'
-                f'<polygon points="{right_pts}" fill="{right_c}"/>'
-                f'<polygon points="{top_pts}" fill="{top_c}" stroke="{stroke_top}" stroke-width="{stroke_w}"/>'
-                f'</g>'
-            )
+
+            # Determine the 2 front-facing vertical faces (edges with largest average depth rz)
+            corners = [c0, c1, c2, c3]
+            edges = []
+            for e_i in range(4):
+                p_a = corners[e_i]
+                p_b = corners[(e_i + 1) % 4]
+                edge_rz = (p_a[2] + p_b[2]) * 0.5
+                edges.append((edge_rz, p_a, p_b))
+            edges.sort(key=lambda e: e[0], reverse=True)
+
+            for s_idx, (_, pa, pb) in enumerate(edges[:2]):
+                s_col = side_a if s_idx == 0 else side_b
+                s_pts = f"{pa[0]:.1f},{pa[1] - h:.1f} {pb[0]:.1f},{pb[1] - h:.1f} {pb[0]:.1f},{pb[1]:.1f} {pa[0]:.1f},{pa[1]:.1f}"
+                elems.append(f'<polygon points="{s_pts}" fill="{s_col}"/>')
+
+            stroke_attr = ' stroke="#a5f3fc" stroke-width="0.6"' if count >= 5 else ""
+            elems.append(f'<polygon points="{top_pts}" fill="{top_c}"{stroke_attr}/>')
+
+        t0 = f_idx / n_frames
+        t1 = (f_idx + 1) / n_frames
+        if f_idx == 0:
+            vals = "1;0;0"
+            kts = f"0;{t1:.4f};1"
+            init_op = "1"
+        elif f_idx == n_frames - 1:
+            vals = "0;1;0"
+            kts = f"0;{t0:.4f};1"
+            init_op = "0"
         else:
-            bars_svg.append(
-                f'<g opacity="0.85">'
-                f'<polygon points="{left_pts}" fill="{left_c}"/>'
-                f'<polygon points="{right_pts}" fill="{right_c}"/>'
-                f'<polygon points="{top_pts}" fill="{top_c}" stroke="{stroke_top}" stroke-width="{stroke_w}"/>'
-                f'</g>'
-            )
+            vals = "0;1;0;0"
+            kts = f"0;{t0:.4f};{t1:.4f};1"
+            init_op = "0"
 
-    bars_joined = "\n    ".join(bars_svg)
+        frames_svg.append(
+            f'<g opacity="{init_op}">'
+            f'<animate attributeName="opacity" values="{vals}" keyTimes="{kts}" calcMode="discrete" dur="{dur:.1f}s" repeatCount="indefinite"/>'
+            + "".join(elems)
+            + "</g>"
+        )
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
   <defs>
@@ -178,17 +200,10 @@ def render_isometric_svg(days: list[dict]) -> str:
       <stop offset="55%" stop-color="#0f172a"/>
       <stop offset="100%" stop-color="#0d1117"/>
     </linearGradient>
-    <radialGradient id="ambient-glow" cx="55%" cy="55%" r="50%">
-      <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.16"/>
+    <radialGradient id="ambient-glow" cx="50%" cy="56%" r="48%">
+      <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#0d1117" stop-opacity="0"/>
     </radialGradient>
-    <filter id="neon-glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.5" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
     <style>
       .hud-title {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: #58a6ff; }}
       .hud-sub {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: #8b949e; }}
@@ -202,8 +217,8 @@ def render_isometric_svg(days: list[dict]) -> str:
   <rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="14" fill="url(#ambient-glow)"/>
 
   <!-- Header HUD -->
-  <text x="24" y="34" class="hud-title">shivang@github ~ $ ./contributions_3d.sh</text>
-  <text x="24" y="53" class="hud-sub">{total} contributions in the last year · 3D Isometric Skyline</text>
+  <text x="24" y="34" class="hud-title">shivang@github ~ $ ./contributions_3d.sh --auto-orbit</text>
+  <text x="24" y="53" class="hud-sub">{total} contributions in the last year · 360° Live 3D Orbit</text>
 
   <!-- Interactive CTA Pill -->
   <g>
@@ -214,10 +229,8 @@ def render_isometric_svg(days: list[dict]) -> str:
     <text x="642" y="36" class="pill-text">Explore Interactive 3D ↗</text>
   </g>
 
-  <!-- Isometric 3D Bars -->
-  <g>
-    {bars_joined}
-  </g>
+  <!-- 360° Auto-Orbiting 3D Skyline -->
+  {"".join(frames_svg)}
 
   <!-- Legend -->
   <g transform="translate(24, 388)">
@@ -229,7 +242,7 @@ def render_isometric_svg(days: list[dict]) -> str:
     <rect x="90" y="1" width="10" height="10" rx="2" fill="#79c0ff"/>
     <text x="108" y="10" class="stat-badge">More</text>
   </g>
-  <text x="836" y="398" text-anchor="end" class="hud-sub">Click anywhere to rotate, zoom &amp; inspect in WebGL</text>
+  <text x="836" y="398" text-anchor="end" class="hud-sub">Auto-orbiting 3D · Click to control in WebGL ↗</text>
 </svg>
 """
 
@@ -237,10 +250,10 @@ def render_isometric_svg(days: list[dict]) -> str:
 def main():
     days = fetch_contributions(USERNAME)
     save_json(days, USERNAME)
-    svg = render_isometric_svg(days)
+    svg = render_orbit_svg(days)
     with open(SVG_OUTPUT, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"Generated {SVG_OUTPUT} and {DATA_OUTPUT} ({len(days)} days)")
+    print(f"Generated {SVG_OUTPUT} ({len(svg) // 1024} KB) and {DATA_OUTPUT}")
 
 
 if __name__ == "__main__":
