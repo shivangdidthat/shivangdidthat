@@ -64,9 +64,8 @@ def render_arcade_svg(days: list[dict]) -> str:
             f'</circle>'
         )
 
-    # Collect inactive background cells and active target blocks
     inactive_svg = []
-    active_blocks = []  # (week, dow, x, y, count, level)
+    active_blocks = []
 
     for d in filtered:
         dt = datetime.strptime(d["date"], "%Y-%m-%d").date()
@@ -84,15 +83,15 @@ def render_arcade_svg(days: list[dict]) -> str:
             fill, stroke = ARCADE_COLORS[0]
             inactive_svg.append(
                 f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" rx="2" '
-                f'fill="{fill}" stroke="{stroke}" stroke-width="0.45" opacity="0.45"/>'
+                f'fill="{fill}" stroke="{stroke}" stroke-width="0.45" opacity="0.35"/>'
             )
 
-    # Order targets left-to-right, bottom-to-top (closest to starfighter first)
+    # Order targets left-to-right, bottom-to-top
     active_blocks.sort(key=lambda b: (b[0], -b[1]))
 
     n_targets = max(1, len(active_blocks))
-    cycle_dur = max(10.0, n_targets * 0.36)
-    attack_window = 0.92  # First 92% destroys all blocks; last 8% respawns wave
+    cycle_dur = max(12.0, n_targets * 0.40)
+    attack_window = 0.86  # 0..0.86 destroy all blocks; 0.86..0.95 wave cleared banner; 0.95..1.00 respawn
     slot = attack_window / n_targets
 
     ship_y = 262.0
@@ -111,57 +110,60 @@ def render_arcade_svg(days: list[dict]) -> str:
 
         t_start = i * slot
         t_arrive = t_start + 0.25 * slot
-        t_hit = t_start + 0.60 * slot
-        t_vanish = min(0.935, t_hit + 0.004)
+        t_hit = t_start + 0.65 * slot
+        t_vanish = min(0.87, t_hit + 0.005)
         t_end = t_start + 0.96 * slot
 
+        # Ship arrives at cx at t_arrive and holds steady at cx until t_hit while firing
         ship_positions.append(f"{cx:.1f},{ship_y:.1f}")
         ship_keytimes.append(f"{t_arrive:.4f}")
+        ship_positions.append(f"{cx:.1f},{ship_y:.1f}")
+        ship_keytimes.append(f"{t_hit:.4f}")
 
         # Block stays visible until t_hit, vanishes until 0.94, respawns at 0.98..1
         blocks_svg.append(
             f'<g{glow}>'
             f'<animate attributeName="opacity" values="1;1;0;0;1;1" '
-            f'keyTimes="0;{t_hit:.4f};{t_vanish:.4f};0.9450;0.9850;1" '
+            f'keyTimes="0;{t_hit:.4f};{t_vanish:.4f};0.9400;0.9850;1" '
             f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
             f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell}" height="{cell}" rx="2" '
             f'fill="{fill}" stroke="{stroke}" stroke-width="0.9"/>'
-            f'<rect x="{x + 3.5:.1f}" y="{y + 3.5:.1f}" width="4.5" height="4.5" rx="1" fill="#ffffff" opacity="0.55"/>'
+            f'<rect x="{x + 3.5:.1f}" y="{y + 3.5:.1f}" width="4.5" height="4.5" rx="1" fill="#ffffff" opacity="0.6"/>'
             f'</g>'
         )
 
-        # Laser bolt travels from ship to (cx, cy) between t_arrive and t_hit
+        # Bright laser bolt travels from ship to (cx, cy) between t_arrive and t_hit
         lasers_svg.append(
-            f'<rect x="{cx - 1.8:.1f}" y="{ship_y - 16:.1f}" width="3.6" height="15" rx="1.8" '
-            f'fill="#22d3ee" filter="url(#neon)" opacity="0">'
-            f'<animate attributeName="y" values="{ship_y - 16:.1f};{ship_y - 16:.1f};{cy:.1f};{cy:.1f}" '
+            f'<rect x="{cx - 2.2:.1f}" y="{ship_y - 22:.1f}" width="4.4" height="22" rx="2.2" '
+            f'fill="#22d3ee" stroke="#ffffff" stroke-width="0.7" filter="url(#neon)" opacity="0">'
+            f'<animate attributeName="y" values="{ship_y - 22:.1f};{ship_y - 22:.1f};{cy:.1f};{cy:.1f}" '
             f'keyTimes="0;{t_arrive:.4f};{t_hit:.4f};1" dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
             f'<animate attributeName="opacity" values="0;0;1;1;0;0" '
-            f'keyTimes="0;{t_arrive:.4f};{min(t_hit - 0.001, t_arrive + 0.003):.4f};{t_hit:.4f};{t_vanish:.4f};1" '
+            f'keyTimes="0;{t_arrive:.4f};{min(t_hit - 0.001, t_arrive + 0.002):.4f};{t_hit:.4f};{t_vanish:.4f};1" '
             f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
             f'</rect>'
         )
 
-        # Impact flash + 4 shattering sparks at (cx, cy)
+        # Shockwave ring + 4 shattering sparks at (cx, cy)
         bursts_svg.append(
-            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3" fill="#ffffff" filter="url(#neon)" opacity="0">'
-            f'<animate attributeName="r" values="2;2;13;2;2" '
-            f'keyTimes="0;{t_hit:.4f};{min(0.94, t_hit + 0.25 * slot):.4f};{min(0.945, t_end):.4f};1" '
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="3" fill="none" stroke="#22d3ee" stroke-width="2" filter="url(#neon)" opacity="0">'
+            f'<animate attributeName="r" values="2;2;16;2;2" '
+            f'keyTimes="0;{t_hit:.4f};{min(0.88, t_hit + 0.25 * slot):.4f};{min(0.89, t_end):.4f};1" '
             f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
-            f'<animate attributeName="opacity" values="0;0;0.95;0;0" '
-            f'keyTimes="0;{t_hit:.4f};{min(0.94, t_hit + 0.12 * slot):.4f};{min(0.945, t_end):.4f};1" '
+            f'<animate attributeName="opacity" values="0;0;1;0;0" '
+            f'keyTimes="0;{t_hit:.4f};{min(0.88, t_hit + 0.10 * slot):.4f};{min(0.89, t_end):.4f};1" '
             f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
             f'</circle>'
         )
-        for dx_s, dy_s, col_s in [(-11, -11, "#22d3ee"), (11, -11, "#c084fc"), (-13, 9, "#79c0ff"), (13, 9, "#f472b6")]:
+        for dx_s, dy_s, col_s in [(-12, -12, "#22d3ee"), (12, -12, "#c084fc"), (-14, 10, "#79c0ff"), (14, 10, "#f472b6")]:
             bursts_svg.append(
                 f'<rect x="{cx - 2:.1f}" y="{cy - 2:.1f}" width="4" height="4" rx="1" fill="{col_s}" opacity="0">'
                 f'<animateTransform attributeName="transform" type="translate" '
                 f'values="0,0;0,0;{dx_s},{dy_s};{dx_s},{dy_s}" '
-                f'keyTimes="0;{t_hit:.4f};{min(0.945, t_end):.4f};1" '
+                f'keyTimes="0;{t_hit:.4f};{min(0.89, t_end):.4f};1" '
                 f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
                 f'<animate attributeName="opacity" values="0;0;1;0;0" '
-                f'keyTimes="0;{t_hit:.4f};{min(0.94, t_hit + 0.1 * slot):.4f};{min(0.945, t_end):.4f};1" '
+                f'keyTimes="0;{t_hit:.4f};{min(0.88, t_hit + 0.1 * slot):.4f};{min(0.89, t_end):.4f};1" '
                 f'dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>'
                 f'</rect>'
             )
@@ -171,9 +173,9 @@ def render_arcade_svg(days: list[dict]) -> str:
         ship_values = f"{first_pos};" + ";".join(ship_positions) + f";{first_pos}"
         ship_times = "0;" + ";".join(ship_keytimes) + ";1"
     else:
-        ship_values = f"430.0,{ship_y:.1f};430.0,{ship_y:.1f}"
-        ship_times = "0;1"
         first_pos = f"430.0,{ship_y:.1f}"
+        ship_values = f"{first_pos};{first_pos}"
+        ship_times = "0;1"
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
   <defs>
@@ -198,6 +200,7 @@ def render_arcade_svg(days: list[dict]) -> str:
       .arcade-title {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 800; fill: #22d3ee; letter-spacing: 2px; }}
       .hud-score {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; font-weight: 700; fill: #e2e8f0; }}
       .hud-accent {{ fill: #c084fc; }}
+      .wave-clear {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 800; fill: #22d3ee; letter-spacing: 3px; }}
       .footer-txt {{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; fill: #64748b; letter-spacing: 1px; }}
     </style>
   </defs>
@@ -211,7 +214,7 @@ def render_arcade_svg(days: list[dict]) -> str:
   <!-- Top Arcade HUD -->
   <text x="24" y="30" class="hud-score">SCORE <tspan fill="#22d3ee">{total:05d}</tspan>   COMBO <tspan class="hud-accent">{curr_streak}x</tspan></text>
   <text x="430" y="30" text-anchor="middle" class="arcade-title" filter="url(#neon)">GITHUB INVADERS</text>
-  <text x="836" y="30" text-anchor="end" class="hud-score">PEAK <tspan fill="#22d3ee">{peak['count']:03d}</tspan>   WAVES <tspan class="hud-accent">{active_days}</tspan></text>
+  <text x="836" y="30" text-anchor="end" class="hud-score">PEAK <tspan fill="#22d3ee">{peak['count']:03d}</tspan>   TARGETS <tspan class="hud-accent">{active_days}</tspan></text>
   <line x1="20" y1="42" x2="840" y2="42" stroke="#1e293b" stroke-width="1"/>
 
   <!-- Contribution Grid -->
@@ -226,19 +229,23 @@ def render_arcade_svg(days: list[dict]) -> str:
     {"".join(bursts_svg)}
   </g>
 
+  <!-- Wave Cleared Banner -->
+  <g opacity="0">
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.8650;0.8800;0.9450;0.9600;1" dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>
+    <rect x="255" y="102" width="350" height="40" rx="8" fill="#0d1117" fill-opacity="0.92" stroke="#22d3ee" stroke-width="1.5" filter="url(#neon)"/>
+    <text x="430" y="127" text-anchor="middle" class="wave-clear" filter="url(#neon)">WAVE CLEARED · RESPAWNING</text>
+  </g>
+
   <!-- Neon Starfighter -->
   <g transform="translate({first_pos})">
     <animateTransform attributeName="transform" type="translate"
       values="{ship_values}" keyTimes="{ship_times}"
       dur="{cycle_dur:.2f}s" repeatCount="indefinite"/>
-    <!-- Thruster glow -->
     <polygon points="-5,14 0,24 5,14" fill="#c084fc" filter="url(#neon)">
       <animate attributeName="opacity" values="0.6;1;0.6" dur="0.25s" repeatCount="indefinite"/>
     </polygon>
-    <!-- Wing cannons -->
     <rect x="-15" y="-2" width="3" height="10" rx="1" fill="#22d3ee"/>
     <rect x="12" y="-2" width="3" height="10" rx="1" fill="#22d3ee"/>
-    <!-- Ship hull -->
     <polygon points="0,-16 14,10 6,14 -6,14 -14,10" fill="url(#ship-grad)" stroke="#a5f3fc" stroke-width="1" filter="url(#neon)"/>
     <polygon points="0,-8 4,4 -4,4" fill="#0f172a"/>
   </g>

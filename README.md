@@ -27,7 +27,7 @@
 <img
   alt="Shivang's GitHub Invaders Neon Arcade Contribution Graph"
   width="860"
-  src="./contrib-arcade.svg?v=2"
+  src="./contrib-arcade.svg?v=3"
 />
 
 <br>
