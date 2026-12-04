@@ -16,7 +16,7 @@
   <line x1="327" y1="36" x2="327" y2="214" stroke="#21262d" stroke-width="1.5"/>
 
   <!-- Total Contributions -->
-  <text x="82" y="112" text-anchor="middle" class="stat-num">83</text>
+  <text x="82" y="112" text-anchor="middle" class="stat-num">84</text>
   <text x="82" y="148" text-anchor="middle" class="stat-label">Total Contributions</text>
   <text x="82" y="172" text-anchor="middle" class="stat-date">Nov 30, 2025 - Present</text>
 
