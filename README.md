@@ -3,7 +3,6 @@
 <a href="https://github.com/shivangdidthat">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=58A6FF&center=true&vCenter=true&width=640&lines=shivang%40github+~+%24+whoami;Business+Analytics+%C2%B7+Data+Strategist;Vibe+Coder+%C2%B7+Building+with+AI" alt="Typing SVG" />
 </a>
-
 <table>
 <tr>
 <td valign="top"><img src="./avi-ascii.svg" width="330" alt="Shivang — ASCII portrait" /></td>
