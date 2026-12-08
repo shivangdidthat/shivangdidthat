@@ -47,7 +47,6 @@
 <h3><code>shivang@github ~ $ ./links.sh</code></h3>
 
 <p><b>Business Analytics · Data Strategist · Vibe Coder</b></p>
-
 <p>
   <a href="https://github.com/shivangdidthat?tab=repositories">
     <img src="https://img.shields.io/badge/Repositories-0d1117?style=for-the-badge&logo=github&logoColor=58a6ff" alt="Repositories" />
