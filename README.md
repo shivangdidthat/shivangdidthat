@@ -11,7 +11,6 @@
 </table>
 
 <br>
-
 <table>
 <tr>
 <td valign="top"><img src="./info-card.svg" width="430" alt="Shivang — Terminal Info Card" /></td>
