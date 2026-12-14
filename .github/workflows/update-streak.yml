@@ -37,7 +37,17 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
-          git add streak-stats.svg contrib-3d.svg contrib-arcade.svg data/contributions.json
+          if ! git diff --quiet streak-stats.svg contrib-3d.svg contrib-arcade.svg; then
+            TS=$(date +%s)
+            python3 -c "
+import re, pathlib
+p = pathlib.Path('README.md')
+txt = p.read_text()
+txt = re.sub(r'(streak-stats\.svg|contrib-arcade\.svg|contrib-3d\.svg)(\?v=\d+)?', rf'\1?v=${TS}', txt)
+p.write_text(txt)
+"
+          fi
+          git add README.md streak-stats.svg contrib-3d.svg contrib-arcade.svg data/contributions.json
           if ! git diff --cached --quiet; then
             git commit -m "chore: update streak stats & 3D contributions [skip ci]"
             git pull --rebase origin main
