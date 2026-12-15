@@ -13,7 +13,7 @@
 <table>
 <tr>
 <td valign="top"><img src="./info-card.svg" width="430" alt="Shivang — Terminal Info Card" /></td>
-<td valign="top"><img src="./streak-stats.svg?v=1797254793" width="430" alt="GitHub Streak" /></td>
+<td valign="top"><img src="./streak-stats.svg?v=1797332187" width="430" alt="GitHub Streak" /></td>
 </tr>
 </table>
 
@@ -24,7 +24,7 @@
 <img
   alt="Shivang's GitHub Invaders Neon Arcade Contribution Graph"
   width="860"
-  src="./contrib-arcade.svg?v=1797254793"
+  src="./contrib-arcade.svg?v=1797332187"
 />
 
 <br>
@@ -35,7 +35,7 @@
   <img
     alt="Shivang's Interactive 3D Contribution Skyline"
     width="860"
-    src="./contrib-3d.svg?v=1797254793"
+    src="./contrib-3d.svg?v=1797332187"
   />
 </a>
 <p><sub><a href="https://shivangdidthat.github.io/shivangdidthat/">Click the 3D skyline to rotate 360°, zoom, replay time-lapse &amp; inspect every day in WebGL ↗</a></sub></p>
