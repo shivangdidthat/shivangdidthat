@@ -9,7 +9,6 @@
 <td valign="top"><img src="./wordmark.svg" width="490" alt="SHIVANG — 3D ASCII wordmark" /></td>
 </tr>
 </table>
-
 <br>
 <table>
 <tr>
